@@ -22,7 +22,7 @@ use shell_core::settings::Settings;
 use std::rc::Rc;
 use ui::menu::From;
 use ui::motion::{slide, v2, v3};
-use ui::{Glass, Menu, Outcome, Row, Sheet, Theme, glass::LOW, paint};
+use ui::{Menu, Outcome, Row, Theme, paint};
 
 pub const TIMER_CLOCK: usize = 20;
 /// The pointer has rested at the top edge.
@@ -32,10 +32,11 @@ const TIMER_GO: usize = 22;
 /// It has slid out of sight.
 const TIMER_GONE: usize = 23;
 pub const HOTKEY: i32 = 2;
-const HEIGHT: f32 = 38.;
+const HEIGHT: f32 = 32.;
 /// Room between the end of a group and what is on it.
 const EDGE: f32 = 3.;
-const MARGIN: f32 = 8.;
+/// Horizontal inset at the left/right edges of the full-width GNOME panel.
+const MARGIN: f32 = 6.;
 const ICON: f32 = 16.;
 const COVER: f32 = 26.;
 /// Icons of apps with notifications, and how far apart they are.
@@ -70,14 +71,14 @@ pub enum Request {
 }
 
 /// Space the bar takes at the top of the screen, at 100% scaling, plus a gap.
-pub const BELOW: f32 = 2. * MARGIN + HEIGHT;
+pub const BELOW: f32 = HEIGHT + 6.;
 
 #[derive(Clone)]
 enum Act { Search, Overview, Settings, Dock, Hide, AllMonitors, NowPlaying, WindowsSettings, Taskbar, Ask(Power), Do(Power), Exit, Nothing }
 
 struct Button { part: Part, label: String, left: f32, right: f32, /** Only text. */ quiet: bool }
 
-struct Group { side: Side, sheet: Sheet, picture: SpriteVisual, content: Vec<Content>, empty: bool, left: f32, width: f32 }
+struct Group { side: Side, picture: SpriteVisual, content: Vec<Content>, empty: bool, left: f32, width: f32 }
 
 /// The bar on one monitor.
 struct Strip {
@@ -86,6 +87,7 @@ struct Strip {
     input: Surface,
     picture: Surface,
     scene: Scene,
+    panel: SpriteVisual,
     access: Access,
     monitor: Monitor,
     groups: Vec<Group>,
@@ -397,7 +399,7 @@ impl Bar {
     fn open_menu(&mut self, strip: usize, title: &str, rows: Vec<Row<Act>>, keyboard: bool) -> Result<()> {
         let m = self.strips[strip].monitor;
         self.menu_on = strip;
-        let at = (m.free.left + (MARGIN * m.scale) as i32, m.free.top + ((MARGIN * 2. + HEIGHT) * m.scale) as i32);
+        let at = (m.free.left + (MARGIN * m.scale) as i32, m.free.top + ((HEIGHT + 4.) * m.scale) as i32);
         self.menu = Some(Menu::open(&self.g, &self.theme, m.scale, title, at, From::Below, m.free, rows, keyboard)?);
         Ok(())
     }
@@ -443,25 +445,33 @@ impl Strip {
         let scene = g.scene(&picture)?;
         let glow = g.comp.CreateSpriteVisual()?;
         glow.SetIsVisible(false)?;
+        let s = monitor.scale;
+        let full = monitor.free.width() as f32;
+        let ph = (HEIGHT * s).ceil();
+        let panel = g.comp.CreateSpriteVisual()?;
+        panel.SetSize(v2(full, ph))?;
+        panel.SetBrush(&g.draw(full, ph, |c| {
+            c.fill([0., 0., full, ph], 0., t.solid)?;
+            let border = s.max(1.);
+            c.fill([0., ph - border, full, border], 0., t.line)
+        })?)?;
+        scene.root.Children()?.InsertAtTop(&panel)?;
         let mut groups = vec![];
         for side in [Side::Left, Side::Middle, Side::Clock, Side::Notes, Side::Status] {
-            let radius = HEIGHT / 2. * monitor.scale;
-            let sheet = Sheet::new(g, Glass::low(g, t, radius, monitor.scale)?, radius)?;
             let picture = g.comp.CreateSpriteVisual()?;
-            sheet.on.Children()?.InsertAtTop(&picture)?;
-            sheet.glass.root.SetIsVisible(false)?;
-            scene.root.Children()?.InsertAtTop(&sheet.glass.root)?;
-            groups.push(Group { side, sheet, picture, content: vec![], empty: true, left: 0., width: 0. });
+            picture.SetIsVisible(false)?;
+            scene.root.Children()?.InsertAtTop(&picture)?;
+            groups.push(Group { side, picture, content: vec![], empty: true, left: 0., width: 0. });
         }
         scene.root.Children()?.InsertAtTop(&glow)?;
         let bar = AppBar::new(&input);
-        Ok(Self { bar, input, picture, scene, access, monitor, groups, buttons: vec![], solid: vec![], glow, lit: None, pressed: None, hidden: false, hides, away: Away::No, inside: false, corner: false, hot_corner: false })
+        Ok(Self { bar, input, picture, scene, panel, access, monitor, groups, buttons: vec![], solid: vec![], glow, lit: None, pressed: None, hidden: false, hides, away: Away::No, inside: false, corner: false, hot_corner: false })
     }
 
     /// One that hides itself takes no space, so apps get the whole screen.
     fn reserve(&mut self) {
         let (r, s) = (self.monitor.free, self.monitor.scale);
-        if self.hides { self.bar.listen() } else { self.bar.reserve(None, r, ((MARGIN + HEIGHT + LOW) * s).ceil() as i32) }
+        if self.hides { self.bar.listen() } else { self.bar.reserve(None, r, (HEIGHT * s).ceil() as i32) }
         // This comes a moment after starting, when the notch already lies in front of the bar. It has to stay there.
         self.picture.resize(self.whole());
         self.fit();
@@ -483,15 +493,14 @@ impl Strip {
         if self.away == Away::Yes { return Rect::new(r.left, r.top, r.right - if self.corner { (CORNER * s) as i32 } else { 0 }, r.top + FEELER) }
         self.whole()
     }
-    /// The parts that do take input. All other clicks reach the window behind.
+    /// Full-width GNOME panel takes input across its entire top strip while visible.
     fn parts(&self) -> Vec<Rect> {
         let edge = Rect::new(0, 0, self.area().width(), FEELER);
         if self.away == Away::Yes { return vec![edge] }
-        // One that hides itself has to feel the pointer that brought it, or it would go and come again all the time.
-        self.solid.iter().copied().chain(self.hides.then_some(edge)).collect()
+        vec![Rect::new(0, 0, self.area().width(), self.high())]
     }
     fn region(&self) { self.input.region(&self.parts()) }
-    fn high(&self) -> i32 { ((MARGIN + HEIGHT + LOW) * self.monitor.scale).ceil() as i32 }
+    fn high(&self) -> i32 { (HEIGHT * self.monitor.scale).ceil() as i32 }
 
     fn go(&mut self, g: &Gfx, time: u32, animate: bool) -> Result<()> {
         self.away = Away::Leaving;
@@ -520,7 +529,7 @@ impl Strip {
     fn at(&self, x: i32, y: i32) -> Option<usize> {
         let (x, y, s) = (x as f32, y as f32, self.monitor.scale);
         // The strip above the groups counts too, so throwing the pointer at the screen edge works.
-        if y > (MARGIN + HEIGHT) * s { return None }
+        if y > HEIGHT * s { return None }
         self.buttons.iter().position(|b| x >= b.left && x < b.right && !b.quiet)
     }
 
@@ -541,12 +550,11 @@ impl Strip {
             if same && still { continue }
             group.content = want.clone();
             (group.left, group.width) = (left, width);
-            group.sheet.glass.root.SetIsVisible(!want.is_empty())?;
-            let seen = !std::mem::replace(&mut group.empty, want.is_empty());
+            group.picture.SetIsVisible(!want.is_empty())?;
+            group.empty = want.is_empty();
             if want.is_empty() { continue }
             let (w, h) = (group.width, HEIGHT * s);
-            // Words change at once, and the glass follows. A group that just appeared has nothing to follow from.
-            group.sheet.travel(g, [group.left, MARGIN * s, w, h], t.springs.place, seen && t.animate)?;
+            group.picture.SetOffset(v3(group.left, 0.))?;
             if same { continue }
             group.picture.SetSize(v2(w, h))?;
             group.picture.SetBrush(&g.draw(w, h, |c| write(g, t, c, want, h, s))?)?;
@@ -555,11 +563,11 @@ impl Strip {
         let gap = MARGIN * s;
         let (l, m) = (&self.groups[0], &self.groups[1]);
         let roomy = content::fits(l.left + l.width, (m.left, m.width), end + gap, gap);
-        m.sheet.glass.root.SetIsVisible(roomy && !m.content.is_empty())?;
+        m.picture.SetIsVisible(roomy && !m.content.is_empty())?;
         self.buttons.clear();
         self.solid.clear();
         for group in self.groups.iter().filter(|g| !g.empty && (roomy || g.side != Side::Middle)) {
-            self.solid.push(Rect::new(group.left as i32, 0, (group.left + group.width).ceil() as i32, ((MARGIN + HEIGHT) * s).ceil() as i32));
+            self.solid.push(Rect::new(group.left as i32, 0, (group.left + group.width).ceil() as i32, (HEIGHT * s).ceil() as i32));
             let mut x = group.left + EDGE * s;
             for c in &group.content {
                 let w = c.width(g, t.size.body * s, s);
@@ -579,7 +587,7 @@ impl Strip {
         let s = self.monitor.scale;
         let c: Vec<_> = self.buttons.iter().enumerate().map(|(i, b)| Control::new(
             i as u64 + 1, b.label.clone(), if b.quiet { Role::Label } else { Role::Button },
-            Rect::new(b.left as i32, (MARGIN * s) as i32, b.right as i32, ((MARGIN + HEIGHT) * s) as i32),
+            Rect::new(b.left as i32, 0, b.right as i32, (HEIGHT * s) as i32),
         )).collect();
         self.access.set("Top bar", Role::Toolbar, &c, self.lit.map_or(0, |i| i as u64 + 1));
     }
@@ -597,7 +605,7 @@ impl Strip {
         if let Some(b) = to.map(|i| &self.buttons[i]) {
             let s = self.monitor.scale;
             let (w, h) = (b.right - b.left, (HEIGHT - 2. * EDGE) * s);
-            self.glow.SetOffset(v3(b.left, (MARGIN + EDGE) * s))?;
+            self.glow.SetOffset(v3(b.left, EDGE * s))?;
             self.glow.SetSize(v2(w, h))?;
             self.glow.SetBrush(&g.draw(w, h, |c| {
                 let (all, r) = ([0., 0., w, h], h / 2.);
@@ -607,7 +615,7 @@ impl Strip {
         Ok(())
     }
 }
-impl Drop for Strip { fn drop(&mut self) { let _ = self.scene.root.Children().and_then(|c| c.RemoveAll()); } }
+impl Drop for Strip { fn drop(&mut self) { let _ = &self.panel; let _ = self.scene.root.Children().and_then(|c| c.RemoveAll()); } }
 
 /// Everything on one group.
 fn write(g: &Gfx, t: &Theme, c: &Canvas, want: &[Content], h: f32, s: f32) -> Result<()> {
@@ -709,19 +717,17 @@ mod tests {
             let takes = |b: &Bar, x: i32, y: i32| b.strips[0].input.takes(x, y);
             let s = &b.strips[0];
             let (first, last) = (&s.groups[0], &s.groups[4]);
-            let y = ((MARGIN + HEIGHT / 2.) * screen.scale) as i32;
-            let (menu, clock) = ((first.left + first.width / 2.) as i32, (last.left + last.width / 2.) as i32);
+            let y = ((HEIGHT / 2.) * screen.scale) as i32;
+            let (menu, status) = ((first.left + first.width / 2.) as i32, (last.left + last.width / 2.) as i32);
             let gap = (first.left + first.width) as i32 + 40;
-            assert!(takes(&b, menu, y) && takes(&b, clock, y), "the groups take clicks");
-            assert!(takes(&b, menu, 0), "also at the edge above them");
-            assert!(!takes(&b, gap, y), "between them is the app behind");
-            assert!(!takes(&b, menu, s.high() - 1), "the shadow takes nothing");
-            assert_eq!(takes(&b, gap, 0), hide, "only one that hides itself feels the edge");
+            assert!(takes(&b, menu, y) && takes(&b, status, y), "the groups take clicks");
+            assert!(takes(&b, menu, 0), "also at the top edge");
+            assert!(takes(&b, gap, y), "full-width GNOME panel spans between groups");
             if hide {
                 for e in [Event::Timer(TIMER_GO), Event::Timer(TIMER_GONE)] { b.handle(&e).unwrap() }
                 assert!(takes(&b, gap, 0) && !takes(&b, menu, y), "hidden, it only feels the edge");
                 b.come(0).unwrap();
-                assert!(takes(&b, menu, y) && !takes(&b, gap, y), "back again");
+                assert!(takes(&b, menu, y) && takes(&b, gap, y), "back again");
             }
         }
     }
@@ -751,8 +757,8 @@ mod tests {
                 for (side, want) in all.iter().rev() {
                     let width = want.iter().map(|c| c.width(&g, t.size.body * s, s)).sum::<f32>() + 2. * EDGE * s;
                     let left = match side { Side::Left => MARGIN * s, Side::Middle => (w as f32 - width) / 2., _ => { end -= width + MARGIN * s; end + MARGIN * s } };
-                    c.fill([left, MARGIN * s, width, HEIGHT * s], HEIGHT / 2. * s, t.solid)?;
-                    c.at([left.round(), MARGIN * s], |c| write(&g, &t, c, want, HEIGHT * s, s))?;
+                    c.fill([0., 0., w as f32, HEIGHT * s], 0., t.solid)?;
+                    c.at([left.round(), 0.], |c| write(&g, &t, c, want, HEIGHT * s, s))?;
                 }
                 Ok(())
             }).unwrap();
