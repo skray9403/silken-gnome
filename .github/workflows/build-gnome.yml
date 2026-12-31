@@ -24,7 +24,7 @@ jobs:
 
       - name: Build release binary
         shell: powershell
-        run: cargo build --release -p shell-layer
+        run: cargo build --release --bin shell-layer
 
       - name: Package SilkenGnome.exe
         shell: powershell
