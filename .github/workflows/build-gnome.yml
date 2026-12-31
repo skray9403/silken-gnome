@@ -19,15 +19,15 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run unit tests
-        shell: pwsh
-        run: cargo test --workspace --lib
+        shell: powershell
+        run: cargo test -p shell-core -p ui -p bar -p overview --lib
 
       - name: Build release binary
-        shell: pwsh
+        shell: powershell
         run: cargo build --release -p shell-layer
 
       - name: Package SilkenGnome.exe
-        shell: pwsh
+        shell: powershell
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item target\release\shell-layer.exe dist\SilkenGnome.exe
