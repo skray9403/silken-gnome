@@ -416,7 +416,7 @@ impl Shell<'_> {
     }
     /// Takes the Windows key while the taskbar is hidden and our Start can answer, or gives it back.
     fn take_windows_key(&mut self) {
-        let on = self.taskbar_away() && self.start.is_some() && !self.recording;
+        let on = self.taskbar_away() && (self.overview.is_some() || self.start.is_some()) && !self.recording;
         if on != self.win_key.is_some() { self.win_key = if on { WinKey::new(self.control) } else { None } }
     }
     /// While the taskbar is hidden, our Start and search open instead of Windows' own, and the taskbar gives the keyboard
@@ -654,8 +654,9 @@ fn run(dir: &Path, note: &dyn Fn(&str)) -> Result<()> {
             _ => {}
         }
         let (mut wanted, mut show, mut search, mut panel, mut all) = (None, false, false, None, None);
-        // The Windows key does the same as the button in the dock.
-        let (mut button, mut reveal) = (matches!(e, Event::WindowsKey).then_some(false), false);
+        // GNOME behavior: tapping Super (Windows) opens Activities Overview; dock button opens Apps.
+        let (mut button, mut reveal) = (None, false);
+        if matches!(e, Event::WindowsKey) { if s.overview.is_some() { all = Some(true) } else { button = Some(false) } }
         if matches!(e, Event::Foreground | Event::WindowsStart(_) | Event::Timer(TIMER_SEARCH)) {
             let began = std::time::Instant::now();
             let was = s.start.as_ref().is_some_and(|x| x.is_open());

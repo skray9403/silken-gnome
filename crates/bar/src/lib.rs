@@ -103,6 +103,8 @@ struct Strip {
     inside: bool,
     /// The corner is left to a maximised window.
     corner: bool,
+    /// Pointer is currently resting in the GNOME top-left hot corner.
+    hot_corner: bool,
 }
 
 /// Whether the bar is out of sight.
@@ -315,8 +317,20 @@ impl Bar {
         }
         let s = &mut self.strips[i];
         match *e {
-            Event::Move { x, y, .. } => { s.inside = true; let at = s.at(x, y); s.light(&self.g, &self.theme, at, false)? }
-            Event::Leave { .. } => { (s.pressed, s.inside) = (None, false); s.light(&self.g, &self.theme, None, false)?; self.plan_to_go() }
+            Event::Move { x, y, .. } => {
+                s.inside = true;
+                let hot = (6. * s.monitor.scale) as i32;
+                let in_hot = x <= hot && y <= hot;
+                if in_hot && !s.hot_corner && self.set.overview.enabled && !apps::fullscreen_on(s.monitor.rect) {
+                    s.hot_corner = true;
+                    self.out.push(Request::OpenOverview);
+                } else if !in_hot {
+                    s.hot_corner = false;
+                }
+                let at = s.at(x, y);
+                s.light(&self.g, &self.theme, at, false)?
+            }
+            Event::Leave { .. } => { (s.pressed, s.inside, s.hot_corner) = (None, false, false); s.light(&self.g, &self.theme, None, false)?; self.plan_to_go() }
             Event::Down { x, y, .. } => { s.pressed = s.at(x, y); s.lit = s.pressed; s.shine(&self.g, &self.theme, false)? }
             Event::Up { x, y, .. } => { let (at, was) = (s.at(x, y), s.pressed.take()); s.shine(&self.g, &self.theme, false)?; if let Some(b) = at.filter(|_| at == was) { self.press(i, b, false)? } }
             Event::Fullscreen { .. } => self.refresh_fullscreen(),
@@ -351,6 +365,7 @@ impl Bar {
         }
         let open = |t: &str| { self.worker.send(Job::Open(t.into())); Ok(()) };
         match self.strips[strip].buttons[button].part {
+            Part::Activities => { self.out.push(Request::OpenOverview); Ok(()) }
             Part::Menu => self.main_menu(strip, keyboard),
             Part::Play => { self.watch.toggle_play(); Ok(()) }
             Part::Network => open("ms-availablenetworks:"),
@@ -429,7 +444,7 @@ impl Strip {
         let glow = g.comp.CreateSpriteVisual()?;
         glow.SetIsVisible(false)?;
         let mut groups = vec![];
-        for side in [Side::Left, Side::Middle, Side::Notes, Side::Status, Side::Clock] {
+        for side in [Side::Left, Side::Middle, Side::Clock, Side::Notes, Side::Status] {
             let radius = HEIGHT / 2. * monitor.scale;
             let sheet = Sheet::new(g, Glass::low(g, t, radius, monitor.scale)?, radius)?;
             let picture = g.comp.CreateSpriteVisual()?;
@@ -440,7 +455,7 @@ impl Strip {
         }
         scene.root.Children()?.InsertAtTop(&glow)?;
         let bar = AppBar::new(&input);
-        Ok(Self { bar, input, picture, scene, access, monitor, groups, buttons: vec![], solid: vec![], glow, lit: None, pressed: None, hidden: false, hides, away: Away::No, inside: false, corner: false })
+        Ok(Self { bar, input, picture, scene, access, monitor, groups, buttons: vec![], solid: vec![], glow, lit: None, pressed: None, hidden: false, hides, away: Away::No, inside: false, corner: false, hot_corner: false })
     }
 
     /// One that hides itself takes no space, so apps get the whole screen.
@@ -600,6 +615,11 @@ fn write(g: &Gfx, t: &Theme, c: &Canvas, want: &[Content], h: f32, s: f32) -> Re
     for p in want {
         let wide = p.width(g, t.size.body * s, s);
         let mut at = x + Content::PAD * s;
+        if p.part == Part::Activities {
+            // GNOME 45+ pill + dot Activities indicator
+            c.fill([at, h / 2. - 2.5 * s, 16. * s, 5. * s], 2.5 * s, t.text)?;
+            c.fill([at + 20. * s, h / 2. - 2.5 * s, 5. * s, 5. * s], 2.5 * s, t.text2)?;
+        }
         if p.part == Part::Menu {
             for row in [-3.5, 3.5] {
                 let wave: Vec<[f32; 2]> = (0..=24).map(|i| { let u = i as f32 / 24.; [at + (1. + u * 15.) * s, h / 2. + (row - 2. * (u * std::f32::consts::TAU * 1.5).sin()) * s] }).collect();
@@ -648,7 +668,8 @@ mod tests {
         let t = Theme::new(&System { dark: true, accent: [0, 120, 212], transparency: false, animations: false, energy_saver: false, contrast: None, wall: None }, &Settings::default());
         let dir = std::env::temp_dir().join(format!("bar-test-{}", std::process::id()));
         let screen = platform::shell::monitors()[0];
-        let mut b = Bar::new(Rc::new(Gfx::new().unwrap()), Worker::start(&dir), Watch::start(), session.id(), t, Settings::default(), &[screen]).unwrap();
+        let mut set = Settings::default(); set.bar.hide = true;
+        let mut b = Bar::new(Rc::new(Gfx::new().unwrap()), Worker::start(&dir), Watch::start(), session.id(), t, set, &[screen]).unwrap();
         let win = b.strips[0].input.id();
         let high = |b: &Bar| b.strips[0].input.area().height();
         let does = |b: &mut Bar, all: &[Event]| { for e in all { b.handle(e).unwrap() } b.strips[0].away };

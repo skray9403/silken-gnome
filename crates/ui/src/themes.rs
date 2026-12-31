@@ -49,8 +49,16 @@ const fn look(id: &'static str, name: &'static str, [light, dark]: [Shade; 2], r
     Look { id, name, light, dark, radius, mark, wall: Picture::Drawn { kind, colours }, ..TIDE }
 }
 
-pub static LOOKS: [Look; 16] = [
+pub static LOOKS: [Look; 17] = [
     TIDE,
+    // GNOME 48+ Libadwaita palette (Adwaita Light / Dark).
+    look("adwaita", "Adwaita", [
+        light(0.28, 0.160, [0xFAFAFA, 0xFFFFFF, 0x1E1E1E, 0x4A4A4F, 0x1C71D8, 0xC64600, 0xFFFFFF, 0xEBEBEB]),
+        dark(0.28, 0.187, [0x1E1E1E, 0x2E2E2E, 0xFFFFFF, 0xC0BFBC, 0x62A0EA, 0xFF7800, 0x3D3846, 0x241F31]),
+    ], MID, DOT, Kind::Hills, [
+        &[0xDDE8F8, 0xC4DCF7, 0xFFFFFF, 0x99C1F1, 0x62A0EA, 0x3584E4, 0x1C71D8, 0x1A5FB4],
+        &[0x161618, 0x1E2633, 0x3584E4, 0x24344D, 0x1E2A3D, 0x192230, 0x151B24, 0x111317],
+    ]),
     // The colours of Catppuccin Latte / Mocha, MIT.
     look("catppuccin", "Catppuccin", [
         light(0.28, 0.160, [0xEFF1F5, 0xFFFFFF, 0x464961, 0x62657C, 0x8839EF, 0xB74808, 0xFFFFFF, 0xE6E9EF]),
@@ -193,7 +201,7 @@ mod tests {
             assert!(LOOKS[..i].iter().all(|o| o.id != l.id && o.name != l.name), "{} is there twice", l.id);
             assert!(std::ptr::eq(find(l.id), l));
         }
-        assert_eq!([find("").id, find("something later").id, shell_core::settings::Settings::default().theme.as_str()], ["tide"; 3]);
+        assert_eq!([find("").id, find("something later").id, shell_core::settings::Settings::default().theme.as_str()], ["tide", "tide", "adwaita"]);
     }
     /// Draws the wallpapers into `target/pictures`: cargo test --profile fast -p ui wallpapers -- --ignored --nocapture
     #[test]

@@ -7,7 +7,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side { Left, Middle, Notes, Status, Clock }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part { Menu, Name, Playing, Play, Notes, Network, Volume, Battery, Clock }
+pub enum Part { Activities, Menu, Name, Playing, Play, Notes, Network, Volume, Battery, Clock }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Content {
@@ -41,7 +41,7 @@ impl Content {
         let (a, b) = self.texts(g, px, s);
         let text = a + if b > 0. { b + Self::BETWEEN * s } else { 0. };
         let cover = if self.cover.is_some() { super::COVER + 8. - Self::PAD } else { 0. };
-        let icon = if self.part == Part::Menu { 17. } else if self.icon.is_empty() { 0. } else { super::ICON + 2. + if self.text.is_empty() { 0. } else { 6. } };
+        let icon = if self.part == Part::Activities { 26. } else if self.part == Part::Menu { 17. } else if self.icon.is_empty() { 0. } else { super::ICON + 2. + if self.text.is_empty() { 0. } else { 6. } };
         let faces = if self.faces.is_empty() { 0. } else { super::FACE + super::OVER * (self.faces.len() - 1) as f32 + 6. };
         (text + (icon + cover + faces + 2. * Self::PAD) * s).ceil()
     }
@@ -53,14 +53,14 @@ const GLOBE: &str = "\u{F384}";
 const CHARGING: [&str; 11] = ["\u{E85A}", "\u{E85B}", "\u{E85C}", "\u{E85D}", "\u{E85E}", "\u{E85F}", "\u{E860}", "\u{E861}", "\u{E862}", "\u{E83E}", "\u{EA93}"];
 
 pub fn groups(app: &str, s: &Status, clock: &str, playing: bool, notes: &Notes) -> Vec<(Side, Vec<Content>)> {
-    let left = vec![Content::new(Part::Menu, "", "", "Main menu".into()), Content::new(Part::Name, "", app, app.into())];
-    let mut middle = vec![];
+    let left = vec![Content::new(Part::Activities, "", "", "Activities".into()), Content::new(Part::Menu, "", "", "Main menu".into()), Content::new(Part::Name, "", app, app.into())];
+    let mut media = vec![];
     if let Some(m) = s.media.as_ref().filter(|_| playing) {
         let text = if m.artist.is_empty() { m.title.clone() } else { format!("{}, {}", m.title, m.artist) };
-        middle.push(Content { cover: m.cover.clone(), aside: m.artist.clone(), ..Content::new(Part::Playing, "", &m.title, text.clone()) });
+        media.push(Content { cover: m.cover.clone(), aside: m.artist.clone(), ..Content::new(Part::Playing, "", &m.title, text.clone()) });
         // The icon shows what a click will do.
         let (icon, does) = if m.playing { ("\u{F8AE}", "Pause") } else { ("\u{F5B0}", "Play") };
-        middle.push(Content::new(Part::Play, icon, "", format!("{does} {text}")));
+        media.push(Content::new(Part::Play, icon, "", format!("{does} {text}")));
     }
     let mut waiting = vec![];
     if let Notes::On(all) = notes && !all.is_empty() {
@@ -88,8 +88,8 @@ pub fn groups(app: &str, s: &Status, clock: &str, playing: bool, notes: &Notes) 
         status.push(Content::new(Part::Battery, icon, &format!("{}%", b.percent), format!("Battery {}%{}", b.percent, if b.plugged_in { ", plugged in" } else { "" })));
     }
     let (date, time) = clock.rsplit_once("   ").unwrap_or(("", clock));
-    let clock = vec![Content { aside: time.into(), ..Content::new(Part::Clock, "", date, clock.into()) }];
-    [(Side::Left, left), (Side::Middle, middle), (Side::Notes, waiting), (Side::Status, status), (Side::Clock, clock)].into_iter().filter(|g| !g.1.is_empty()).collect()
+    let middle = vec![Content { aside: time.into(), ..Content::new(Part::Clock, "", date, clock.into()) }];
+    [(Side::Left, left), (Side::Middle, middle), (Side::Clock, media), (Side::Notes, waiting), (Side::Status, status)].into_iter().filter(|g| !g.1.is_empty()).collect()
 }
 
 /// Whether the middle group (left, width) clears its neighbours.
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn desktop_pc_without_battery_or_sound() {
-        assert_eq!(labels(&Status::default(), true), ["Main menu", "Notes", "Not connected", "Thu 24 Dec   9:41"]);
+        assert_eq!(labels(&Status::default(), true), ["Activities", "Main menu", "Notes", "Thu 24 Dec   9:41", "Not connected"]);
     }
     #[test]
     fn says_when_there_is_no_internet() {
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn full_status_is_described_in_words() {
         let s = Status { network: Network::Wifi { bars: 3, internet: true }, battery: Some(Battery { percent: 100, plugged_in: true }), volume: Some(Volume { percent: 45, muted: true }), media: Some(Media { title: "Low Water".into(), artist: "Harbour Lights".into(), playing: true, next: true, ..Default::default() }), ..Default::default() };
-        assert_eq!(labels(&s, true)[2..7], ["Low Water, Harbour Lights", "Pause Low Water, Harbour Lights", "Wi-Fi connected, 3 of 4 bars", "Volume muted", "Battery 100%, plugged in"]);
+        assert_eq!(labels(&s, true)[4..9], ["Low Water, Harbour Lights", "Pause Low Water, Harbour Lights", "Wi-Fi connected, 3 of 4 bars", "Volume muted", "Battery 100%, plugged in"]);
         assert!(!labels(&s, false).iter().any(|l| l.contains("Low Water")));
     }
     #[test]

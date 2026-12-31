@@ -132,14 +132,14 @@ pub const WINDOWS_ACCENT: &str = "windows";
 pub const WALL_ACCENT: &str = "wallpaper";
 
 impl Default for Settings {
-    fn default() -> Self { Self { version: VERSION, welcomed: false, hide_taskbar: false, theme: "tide".into(), mode: Mode::Auto, accent: None, wallpaper: false, crash_reports: false, dock: Dock::default(), bar: Bar::default(), launcher: Launcher::default(), control_center: ControlCenter::default(), overview: Overview::default(), start: Start::default(), notch: Notch::default(), ambient: Ambient::default(), companion: Companion::default() } }
+    fn default() -> Self { Self { version: VERSION, welcomed: false, hide_taskbar: false, theme: "adwaita".into(), mode: Mode::Auto, accent: None, wallpaper: false, crash_reports: false, dock: Dock::default(), bar: Bar::default(), launcher: Launcher::default(), control_center: ControlCenter::default(), overview: Overview::default(), start: Start::default(), notch: Notch::default(), ambient: Ambient::default(), companion: Companion::default() } }
 }
-impl Default for Dock { fn default() -> Self { Self { enabled: true, edge: Edge::Bottom, size: 48., magnify: true, hide: Hide::Never, previews: true, tiles: true, background: true } } }
-impl Default for Bar { fn default() -> Self { Self { enabled: true, all_monitors: true, now_playing: true, hide: true } } }
+impl Default for Dock { fn default() -> Self { Self { enabled: true, edge: Edge::Bottom, size: 48., magnify: false, hide: Hide::Covered, previews: true, tiles: false, background: true } } }
+impl Default for Bar { fn default() -> Self { Self { enabled: true, all_monitors: true, now_playing: true, hide: false } } }
 impl Default for ControlCenter { fn default() -> Self { Self { enabled: true, notifications: false, pop: Pop::Calm, tiles: Tile::usual() } } }
 impl ControlCenter { pub fn listens(&self) -> bool { self.enabled && self.notifications } }
 impl Default for Start { fn default() -> Self { Self { enabled: true, files: true } } }
-impl Default for Notch { fn default() -> Self { Self { enabled: true, agents: false, codex: false, clips: false, sound: true, shots: true, downloads: true, limits: false, floating: false, hover: true, news: true, private: false, at: None } } }
+impl Default for Notch { fn default() -> Self { Self { enabled: false, agents: false, codex: false, clips: false, sound: true, shots: true, downloads: true, limits: false, floating: false, hover: true, news: true, private: false, at: None } } }
 impl Default for Ambient { fn default() -> Self { Self { enabled: false, after: 3, layout: Layout::Scene, night: false, plugged: false, awake: false, battery: true, music: true, tasks: true, calendar: true, timer: true, agents: true } } }
 impl Default for Companion { fn default() -> Self { Self { enabled: false, who: Friend::Drop, at: None, speaks: true } } }
 impl Default for Overview { fn default() -> Self { Self { enabled: true } } }
@@ -176,12 +176,12 @@ mod tests {
     fn missing_fields_use_defaults() {
         let s: Settings = toml::from_str("[dock]\nedge = \"left\"").unwrap();
         assert_eq!(s.dock.edge, Edge::Left);
-        assert!(s.dock.magnify && s.bar.enabled && s.bar.hide && s.control_center.enabled && !s.control_center.notifications && s.overview.enabled && s.start.enabled && s.start.files && s.launcher.recent && s.launcher.everywhere && s.dock.background && s.notch.enabled && s.notch.hover && !s.notch.private && !s.hide_taskbar && !s.crash_reports && !s.ambient.enabled && !s.companion.enabled);
+        assert!(!s.dock.magnify && s.bar.enabled && !s.bar.hide && s.control_center.enabled && !s.control_center.notifications && s.overview.enabled && s.start.enabled && s.start.files && s.launcher.recent && s.launcher.everywhere && s.dock.background && !s.notch.enabled && s.notch.hover && !s.notch.private && !s.hide_taskbar && !s.crash_reports && !s.ambient.enabled && !s.companion.enabled);
     }
     #[test]
     fn hiding_reads_old_and_new_words() {
         let of = |s: &str| toml::from_str::<Settings>(&format!("[dock]\n{s}")).unwrap().dock.hide;
-        assert_eq!([of("auto_hide = true"), of("auto_hide = false"), of("hide = \"covered\""), of("hide = \"always\""), of("hide = \"what\""), of("")], [Hide::Always, Hide::Never, Hide::Covered, Hide::Always, Hide::Never, Hide::Never]);
+        assert_eq!([of("auto_hide = true"), of("auto_hide = false"), of("hide = \"covered\""), of("hide = \"always\""), of("hide = \"what\""), of("")], [Hide::Always, Hide::Never, Hide::Covered, Hide::Always, Hide::Never, Hide::Covered]);
         let mut s = Settings::default();
         s.dock.hide = Hide::Covered;
         assert_eq!(toml::from_str::<Settings>(&toml::to_string(&s).unwrap()).unwrap(), s);
