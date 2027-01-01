@@ -99,6 +99,8 @@ pub enum Kind { /** With its number beside it. */ Number, Plain, Small }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Look {
     Card,
+    /// GNOME 48+ full-capsule Quick Settings toggle pill background.
+    Pill { on: bool, split: bool },
     Title(String, f32),
     Heading(String),
     Strong(String),
@@ -382,8 +384,9 @@ impl Facts<'_> {
             let at = self.tiles.iter().position(|x| x == t);
             let detail = at.map_or("Not shown".to_string(), |n| format!("Number {}", n + 1));
             let area = [PAD + (n % 2) as f32 * (half + GAP), p.y, half, TILE - 6.];
-            p.v.push(Item::plain(area, Look::Card));
-            p.v.push(Item::new(Part::Pick(*i as u8), area, Look::Tile { icon: sign(*t), name: t.name().into(), detail: detail.clone(), on: at.is_some() }, format!("{}, {detail}", t.name())).state(State::On(at.is_some())).disabled(at.is_none() && self.tiles.len() >= tiles::MOST));
+            let on = at.is_some();
+            p.v.push(Item::plain(area, Look::Pill { on, split: false }));
+            p.v.push(Item::new(Part::Pick(*i as u8), area, Look::Tile { icon: sign(*t), name: t.name().into(), detail: detail.clone(), on }, format!("{}, {detail}", t.name())).state(State::On(on)).disabled(at.is_none() && self.tiles.len() >= tiles::MOST));
             if n % 2 == 1 || n + 1 == there.len() { p.y += TILE - 6. + 8. }
         }
         p.y += 2.;
@@ -415,10 +418,15 @@ impl Facts<'_> {
             let side = i % tiles::ACROSS;
             // The last one gets the whole width if nothing is beside it.
             let (x, wide) = if side == 0 && i + 1 == count { (PAD, FULL) } else { (PAD + side as f32 * (half + GAP), half) };
-            p.v.push(Item::plain([x, p.y, wide, TILE], Look::Card));
+            let is_on = matches!(t.look, Look::Tile { on: true, .. });
+            p.v.push(Item::plain([x, p.y, wide, TILE], Look::Pill { on: is_on, split: more.is_some() }));
             t.area = [x, p.y, wide - if more.is_some() { MORE + 1. } else { 0. }, TILE];
             p.v.push(t);
-            if let Some((part, label)) = more { p.v.push(Item::new(part, [x + wide - MORE - 1., p.y + 4., MORE, TILE - 8.], Look::Icon("\u{E76C}"), label)) }
+            if let Some((part, label)) = more {
+                let mut chev = Item::new(part, [x + wide - MORE - 1., p.y + 4., MORE, TILE - 8.], Look::Icon("\u{E76C}"), label);
+                if is_on { chev = chev.state(State::On(true)); }
+                p.v.push(chev);
+            }
             if x + wide > PAD + FULL - 1. { p.y += TILE + GAP }
         }
         if most > 0 {

@@ -2,6 +2,7 @@
 use crate::content::{End, HANDLE, Item, Kind, Look, NUMBER, Pic};
 use platform::comp::CompositionBrush;
 use platform::gfx::{Align, Canvas, Font, Gfx};
+use platform::access::State;
 use platform::{Interface, Result};
 use shell_core::edit::Line;
 use ui::{Theme, paint::{cover, faint, outline, slider, soft}, player::{self, toned}};
@@ -40,25 +41,54 @@ fn paint(g: &Gfx, t: &Theme, i: &Item, s: f32, c: &Canvas) -> Result<()> {
             // White on nearly white needs an edge.
             if t.contrast || t.dark { Ok(()) } else { outline(c, all, t.radius.card * s, s.round().max(1.), faint(t.line, 0.6)) }
         }
+        Look::Pill { on, split } => {
+            let r = h / 2.;
+            if *on {
+                c.fill(all, r, if i.disabled { faint(t.accent, 0.4) } else { t.accent })?;
+            } else {
+                soft(c, t, all, r, t.card, s)?;
+                if !t.contrast && !t.dark {
+                    outline(c, all, r, s.round().max(1.), faint(t.line, 0.6))?;
+                }
+            }
+            if *split {
+                let div_x = (w - 30. * s).round();
+                let div_col = if *on { faint(t.on_accent, 0.25) } else { t.line };
+                c.fill([div_x, 10. * s, s.round().max(1.), h - 20. * s], 0., div_col)?;
+            }
+            Ok(())
+        }
         Look::Title(text, px) => line(c, text, Font::Title, *px, [0., 0., wide, high], ink),
         Look::Heading(text) => line(c, text, Font::Bold, t.size.small, [0., 0., wide, high], ink2),
         Look::Strong(text) => line(c, text, Font::Bold, t.size.list, [0., 0., wide, high], ink),
         Look::Text(text) => if high > 51. { c.paragraph(text, Font::Text, t.size.small * s, all, ink2) } else { line(c, text, Font::Text, t.size.body, [0., 0., wide, high], ink2) },
         Look::Tile { icon: what, name, detail, on } => {
-            let d = (34. * s).round();
-            let a = [(9. * s).round(), ((h - d) / 2.).round(), d, d];
-            if *on { c.fill(a, d / 2., if i.disabled { faint(t.accent, 0.4) } else { t.accent })? } else { soft(c, t, a, d / 2., t.fill, s)? }
-            icon(c, what, 16., a, if *on { t.on_accent } else { ink })?;
-            lines(c, 51., wide - 51., name, detail)
+            let (fg, fg2) = if *on {
+                (if i.disabled { faint(t.on_accent, 0.5) } else { t.on_accent }, faint(t.on_accent, 0.82))
+            } else {
+                (ink, ink2)
+            };
+            let ia = [(12. * s).round(), 0., (26. * s).round(), h];
+            icon(c, what, 16., ia, fg)?;
+            if detail.is_empty() {
+                line(c, name, Font::Bold, t.size.body, [42., 0., wide - 48., high], fg)
+            } else {
+                line(c, name, Font::Bold, t.size.body, [42., high / 2. - 17., wide - 48., 17.], fg)?;
+                line(c, detail, Font::Text, t.size.small, [42., high / 2. + 1., wide - 48., 16.], fg2)
+            }
         }
-        Look::Icon(what) => icon(c, what, if *what == "\u{E711}" || *what == "\u{E76C}" && wide < 30. { 10. } else { 16. }, all, if wide < 31. { ink2 } else { ink }),
+        Look::Icon(what) => {
+            let on_pill = matches!(i.state, State::On(true));
+            let col = if on_pill { t.on_accent } else if wide < 31. { ink2 } else { ink };
+            icon(c, what, if *what == "\u{E711}" || *what == "\u{E76C}" && wide < 30. { 10. } else { 16. }, all, col)
+        }
         Look::Cover(p) => cover(c, t, p, all, t.radius.small * s, s),
         Look::Round(what) => { c.fill(all, h / 2., ink)?; icon(c, what, 16., all, t.solid) }
         Look::Player(look) => player::paint(g, t, look, i.disabled, (w, h), s, c),
         Look::Slider(v, kind) => {
             let end = if *kind == Kind::Number { NUMBER } else { 0. };
-            let (thick, d, ink) = if *kind == Kind::Small { (4., 11., t.text2) } else { (6., 16., ink) };
-            slider(c, t, [HANDLE * s, 0., w - (2. * HANDLE + end) * s, h], *v as f32 / 100., (thick, d), ink, s)?;
+            let (thick, d, col) = if *kind == Kind::Small { (5., 12., t.accent) } else { (8., 18., t.accent) };
+            slider(c, t, [HANDLE * s, 0., w - (2. * HANDLE + end) * s, h], *v as f32 / 100., (thick, d), col, s)?;
             if end > 0. { c.text(&v.to_string(), Font::Bold, t.size.body * s, [w - end * s, 0., end * s, h], Align::Right, ink)? }
             Ok(())
         }
