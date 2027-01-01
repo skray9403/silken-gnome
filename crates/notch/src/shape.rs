@@ -60,8 +60,10 @@ impl Shape {
         let most = if floating { "0.5" } else { "1" };
         let radius = format!("Max(Min(p.r, p.h * {most}), 0)");
         // Windows animates the two numbers of a radius, but not both at once.
-        for corner in ["BottomLeft", "BottomRight", "TopLeft", "TopRight"].into_iter().take(if floating { 4 } else { 2 }) {
-            for way in ["X", "Y"] { follow(c, &clip, &format!("{corner}Radius{way}"), &radius, &o, &[])? }
+        if clip.cast::<RectangleClip>().is_ok() {
+            for corner in ["BottomLeft", "BottomRight", "TopLeft", "TopRight"].into_iter().take(if floating { 4 } else { 2 }) {
+                for way in ["X", "Y"] { follow(c, &clip, &format!("{corner}Radius{way}"), &radius, &o, &[])? }
+            }
         }
         body.SetClip(&clip)?;
         let fill = c.CreateSpriteVisual()?;
