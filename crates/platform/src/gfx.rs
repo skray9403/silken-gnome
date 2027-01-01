@@ -53,7 +53,7 @@ impl Gfx {
             if write.GetSystemFontCollection(&mut coll, false).is_ok() {
                 if let Some(coll) = coll {
                     let mut idx = 0u32;
-                    let mut exists = windows::Win32::Foundation::BOOL(0);
+                    let mut exists = BOOL(0);
                     if coll.FindFamilyName(w!("Segoe Fluent Icons"), &mut idx, &mut exists).is_ok() {
                         fluent_icons = exists.as_bool();
                     }
