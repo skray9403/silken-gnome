@@ -122,8 +122,8 @@ pub const TIDE: Look = Look {
         pick: 0.24, tile: [[58, 63, 71], [40, 44, 51]],
     },
     radius: Radius { small: 9., medium: 13., card: 18., large: 22., panel: 26. },
-    size: Size { small: 12., body: 13., list: 14., input: 20., title: 22. },
-    time: Time { quick: 80, close: 110, open: 180, travel: 200 },
+    size: Size { small: 11., body: 12., list: 13., input: 17., title: 18. },
+    time: Time { quick: 70, close: 90, open: 120, travel: 150 },
     springs: Springs {
         place: Spring { period: 48, damping: 0.72 }, follow: Spring { period: 45, damping: 0.85 }, mark: Spring { period: 40, damping: 0.6 },
         release: Spring { period: 36, damping: 0.45 }, panel: Spring { period: 46, damping: 0.74 }, leave: Spring { period: 40, damping: 1. }, notch: Spring { period: 62, damping: 0.72 },

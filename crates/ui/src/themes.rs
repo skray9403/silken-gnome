@@ -11,7 +11,7 @@ use std::path::Path;
 const fn radius(small: f32, medium: f32, card: f32, large: f32, panel: f32) -> Radius { Radius { small, medium, card, large, panel } }
 const ROUND: Radius = radius(11., 16., 22., 26., 32.);
 const SOFT: Radius = TIDE.radius;
-const MID: Radius = radius(8., 11., 14., 18., 20.);
+const MID: Radius = radius(7., 9., 12., 16., 18.);
 const TIGHT: Radius = radius(6., 9., 11., 14., 16.);
 const SHARP: Radius = radius(3., 4., 5., 6., 8.);
 
@@ -53,15 +53,15 @@ pub static LOOKS: [Look; 17] = [
     TIDE,
     // GNOME 48+ Libadwaita palette & critically-damped motion (zero bounce).
     Look {
-        time: Time { quick: 100, close: 150, open: 220, travel: 220 },
+        time: Time { quick: 70, close: 90, open: 120, travel: 150 },
         springs: Springs {
-            place: Spring { period: 50, damping: 1.0 },
-            follow: Spring { period: 42, damping: 1.0 },
-            mark: Spring { period: 44, damping: 0.98 },
-            release: Spring { period: 44, damping: 0.98 },
-            panel: Spring { period: 52, damping: 1.0 },
-            leave: Spring { period: 44, damping: 1.0 },
-            notch: Spring { period: 54, damping: 0.98 },
+            place: Spring { period: 34, damping: 1.0 },
+            follow: Spring { period: 30, damping: 1.0 },
+            mark: Spring { period: 32, damping: 1.0 },
+            release: Spring { period: 30, damping: 1.0 },
+            panel: Spring { period: 28, damping: 1.0 },
+            leave: Spring { period: 26, damping: 1.0 },
+            notch: Spring { period: 36, damping: 1.0 },
         },
         ..look("adwaita", "Adwaita", [
             light(0.28, 0.160, [0xFAFAFA, 0xFFFFFF, 0x1E1E1E, 0x4A4A4F, 0x1C71D8, 0xC64600, 0xFFFFFF, 0xEBEBEB]),

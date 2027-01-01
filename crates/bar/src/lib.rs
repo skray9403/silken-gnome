@@ -32,15 +32,15 @@ const TIMER_GO: usize = 22;
 /// It has slid out of sight.
 const TIMER_GONE: usize = 23;
 pub const HOTKEY: i32 = 2;
-const HEIGHT: f32 = 32.;
+const HEIGHT: f32 = 28.;
 /// Room between the end of a group and what is on it.
 const EDGE: f32 = 3.;
 /// Horizontal inset at the left/right edges of the full-width GNOME panel.
 const MARGIN: f32 = 6.;
-const ICON: f32 = 16.;
-const COVER: f32 = 26.;
+const ICON: f32 = 14.;
+const COVER: f32 = 20.;
 /// Icons of apps with notifications, and how far apart they are.
-const FACE: f32 = 20.;
+const FACE: f32 = 16.;
 const OVER: f32 = 13.;
 
 /// How much of a hidden bar still feels the pointer, in physical pixels at any scaling.
@@ -71,7 +71,7 @@ pub enum Request {
 }
 
 /// Space the bar takes at the top of the screen, at 100% scaling, plus a gap.
-pub const BELOW: f32 = HEIGHT + 6.;
+pub const BELOW: f32 = HEIGHT + 4.;
 
 #[derive(Clone)]
 enum Act { Search, Overview, Settings, Dock, Hide, AllMonitors, NowPlaying, WindowsSettings, Taskbar, Ask(Power), Do(Power), Exit, Nothing }
@@ -683,14 +683,14 @@ mod tests {
         let does = |b: &mut Bar, all: &[Event]| { for e in all { b.handle(e).unwrap() } b.strips[0].away };
         let (rests, leaves) = (|| Event::Move { win, x: 300, y: 0 }, || Event::Leave { win });
         let gone = [Event::Timer(TIMER_GO), Event::Timer(TIMER_GONE)];
-        assert_eq!((b.strips[0].away, high(&b) > 30), (Away::No, true), "it shows itself after starting");
+        assert_eq!((b.strips[0].away, high(&b) > 24), (Away::No, true), "it shows itself after starting");
         assert!(b.is_out(screen.rect));
         assert_eq!((does(&mut b, &gone), high(&b)), (Away::Yes, FEELER));
         assert!(!b.is_out(screen.rect));
         assert_eq!(does(&mut b, &[rests()]), Away::Yes, "not at once");
         assert_eq!(does(&mut b, &[leaves(), Event::Timer(TIMER_COME)]), Away::Yes, "the pointer only passed by");
         assert_eq!(does(&mut b, &[rests(), Event::Timer(TIMER_COME)]), Away::No);
-        assert!(high(&b) > 30);
+        assert!(high(&b) > 24);
         assert_eq!(does(&mut b, &gone), Away::No, "the pointer is on it");
         assert_eq!(does(&mut b, &[leaves(), Event::Timer(TIMER_GO)]), Away::Leaving);
         assert_eq!(does(&mut b, &[rests(), Event::Timer(TIMER_GONE)]), Away::No, "it turns round on its way out");

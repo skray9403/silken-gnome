@@ -1,7 +1,7 @@
 //! A glass panel that can grow out of the place it was opened from, or change its shape.
 use crate::glass::{Glass, rounded};
 use crate::look::Spring;
-use crate::motion::{fade, fade_later, follow, jump, spring, v2};
+use crate::motion::{fade, follow, jump, spring, v2};
 use crate::theme::Theme;
 use platform::comp::*;
 use platform::gfx::Gfx;
@@ -27,7 +27,7 @@ pub struct Sheet {
 /// Where a panel starts to grow: near `from`, the point it was opened at, and smaller, but never too small for its round corners and shadow.
 fn seed(from: (f32, f32), [x, y, w, h]: Area, radius: f32) -> Area {
     let least = 3. * radius;
-    let (sw, sh) = ((w * 0.45).max(least).min(w), (h * 0.2).max(least).min(h));
+    let (sw, sh) = ((w * 0.94).max(least).min(w), (h * 0.88).max(least).min(h));
     let part = |p: f32, at: f32, long: f32| if long > 0. { ((p - at) / long).clamp(0., 1.) } else { 0. };
     [x + part(from.0, x, w) * (w - sw), y + part(from.1, y, h) * (h - sh), sw, sh]
 }
@@ -75,8 +75,8 @@ impl Sheet {
         self.go(g, a, t.springs.panel, true)?;
         self.glass.root.SetOpacity(0.)?;
         fade(&g.comp, &self.glass.root.cast()?, 1., t.time.quick)?;
-        self.on.SetOpacity(0.)?;
-        fade_later(&g.comp, &self.on.cast()?, 1., t.time.open * 2 / 3, t.time.open / 3)
+        self.on.SetOpacity(1.)?;
+        Ok(())
     }
     /// The way back, which takes [`crate::look::Time::close`] and never overshoots.
     pub fn shrink(&self, g: &Gfx, t: &Theme, from: (f32, f32)) -> Result<()> {

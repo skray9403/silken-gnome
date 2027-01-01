@@ -134,7 +134,7 @@ pub const WALL_ACCENT: &str = "wallpaper";
 impl Default for Settings {
     fn default() -> Self { Self { version: VERSION, welcomed: false, hide_taskbar: false, theme: "adwaita".into(), mode: Mode::Auto, accent: None, wallpaper: false, crash_reports: false, dock: Dock::default(), bar: Bar::default(), launcher: Launcher::default(), control_center: ControlCenter::default(), overview: Overview::default(), start: Start::default(), notch: Notch::default(), ambient: Ambient::default(), companion: Companion::default() } }
 }
-impl Default for Dock { fn default() -> Self { Self { enabled: true, edge: Edge::Bottom, size: 48., magnify: false, hide: Hide::Covered, previews: true, tiles: false, background: true } } }
+impl Default for Dock { fn default() -> Self { Self { enabled: true, edge: Edge::Bottom, size: 38., magnify: false, hide: Hide::Covered, previews: true, tiles: false, background: true } } }
 impl Default for Bar { fn default() -> Self { Self { enabled: true, all_monitors: true, now_playing: true, hide: false } } }
 impl Default for ControlCenter { fn default() -> Self { Self { enabled: true, notifications: false, pop: Pop::Calm, tiles: Tile::usual() } } }
 impl ControlCenter { pub fn listens(&self) -> bool { self.enabled && self.notifications } }

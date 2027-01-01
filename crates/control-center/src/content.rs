@@ -14,19 +14,19 @@ use std::sync::Arc;
 pub use ui::player::HANDLE;
 use ui::player::{self, Does};
 
-pub const PAD: f32 = 12.;
-pub const GAP: f32 = 10.;
-pub const FULL: f32 = 336.;
-const TITLE: f32 = 34.;
-const TILE: f32 = 54.;
+pub const PAD: f32 = 10.;
+pub const GAP: f32 = 8.;
+pub const FULL: f32 = 296.;
+const TITLE: f32 = 28.;
+const TILE: f32 = 44.;
 const WIFI: &str = "\u{E701}";
 /// Connected, but the internet can't be reached. The bar shows the same.
 const GLOBE: &str = "\u{F384}";
 const BLUETOOTH: &str = "\u{E702}";
-const SLIDER: f32 = 44.;
-pub const ROW: f32 = 50.;
-const HEADING: f32 = 28.;
-const MEDIA: f32 = 76.;
+const SLIDER: f32 = 36.;
+pub const ROW: f32 = 42.;
+const HEADING: f32 = 24.;
+const MEDIA: f32 = 66.;
 /// Beside a slider: its number.
 pub const NUMBER: f32 = 34.;
 const MORE: f32 = 28.;
