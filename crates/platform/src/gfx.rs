@@ -29,6 +29,7 @@ pub struct Gfx {
     d3d: ID3D11DeviceContext,
     write: IDWriteFactory,
     formats: RefCell<HashMap<(Font, u32), IDWriteTextFormat>>,
+    fluent_icons: bool,
     /// How many pictures were drawn so far.
     drawn: Cell<u32>,
 }
@@ -46,7 +47,19 @@ impl Gfx {
             let d3d = d3d.ok_or(Error::from_hresult(HRESULT(-1)))?;
             let d2d = factory.CreateDevice(&d3d.cast::<IDXGIDevice>()?)?;
             let device = comp.cast::<ICompositorInterop>()?.CreateGraphicsDevice(&d2d)?;
-            Ok(Self { comp, device, d2d, d3d: d3d.GetImmediateContext()?, write: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?, formats: Default::default(), drawn: Cell::new(0) })
+            let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let mut fluent_icons = true;
+            let mut coll = None;
+            if write.GetSystemFontCollection(&mut coll, false).is_ok() {
+                if let Some(coll) = coll {
+                    let mut idx = 0u32;
+                    let mut exists = windows::Win32::Foundation::BOOL(0);
+                    if coll.FindFamilyName(w!("Segoe Fluent Icons"), &mut idx, &mut exists).is_ok() {
+                        fluent_icons = exists.as_bool();
+                    }
+                }
+            }
+            Ok(Self { comp, device, d2d, d3d: d3d.GetImmediateContext()?, write, formats: Default::default(), fluent_icons, drawn: Cell::new(0) })
         }
     }
 
@@ -127,7 +140,7 @@ impl Gfx {
     fn format(&self, font: Font, px: f32) -> Result<IDWriteTextFormat> {
         let key = (font, (px * 4.) as u32);
         if let Some(f) = self.formats.borrow().get(&key) { return Ok(f.clone()) }
-        let family = match font { Font::Icon => w!("Segoe Fluent Icons"), Font::Title | Font::Thin => w!("Segoe UI Variable Display"), Font::Code => w!("Consolas"), _ => w!("Segoe UI Variable Text") };
+        let family = match font { Font::Icon => if self.fluent_icons { w!("Segoe Fluent Icons") } else { w!("Segoe MDL2 Assets") }, Font::Title | Font::Thin => w!("Segoe UI Variable Display"), Font::Code => w!("Consolas"), _ => w!("Segoe UI Variable Text") };
         let weight = match font { Font::Bold | Font::Title => DWRITE_FONT_WEIGHT_SEMI_BOLD, Font::Thin => DWRITE_FONT_WEIGHT_LIGHT, _ => DWRITE_FONT_WEIGHT_NORMAL };
         unsafe {
             let f = self.write.CreateTextFormat(family, None, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px, w!("en-us"))?;

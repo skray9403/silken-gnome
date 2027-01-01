@@ -71,16 +71,24 @@ fn frame_brush(g: &Gfx, t: &Theme, radius: f32, scale: f32, room: f32, casts: &[
 }
 
 /// Cuts off everything outside a rounded rectangle as large as `of`, also while that changes size.
-pub fn rounded(c: &Compositor, of: &CompositionObject, radius: f32) -> Result<RectangleClip> {
-    let clip = c.CreateRectangleClip()?;
-    let r = v2(radius, radius);
-    clip.SetTopLeftRadius(r)?;
-    clip.SetTopRightRadius(r)?;
-    clip.SetBottomLeftRadius(r)?;
-    clip.SetBottomRightRadius(r)?;
-    follow(c, &clip, "Right", "v.Size.X", &[("v", of)], &[])?;
-    follow(c, &clip, "Bottom", "v.Size.Y", &[("v", of)], &[])?;
-    Ok(clip)
+/// Uses `RectangleClip` on Windows 11 and falls back to `CompositionRoundedRectangleGeometry` +
+/// `CompositionGeometricClip` on Windows 10 (where `ICompositor7::CreateRectangleClip` returns `E_NOINTERFACE`).
+pub fn rounded(c: &Compositor, of: &CompositionObject, radius: f32) -> Result<CompositionClip> {
+    if let Ok(clip) = c.CreateRectangleClip() {
+        let r = v2(radius, radius);
+        clip.SetTopLeftRadius(r)?;
+        clip.SetTopRightRadius(r)?;
+        clip.SetBottomLeftRadius(r)?;
+        clip.SetBottomRightRadius(r)?;
+        follow(c, &clip, "Right", "v.Size.X", &[("v", of)], &[])?;
+        follow(c, &clip, "Bottom", "v.Size.Y", &[("v", of)], &[])?;
+        return clip.cast();
+    }
+    let geom = c.CreateRoundedRectangleGeometry()?;
+    geom.SetCornerRadius(v2(radius, radius))?;
+    follow(c, &geom, "Size", "v.Size", &[("v", of)], &[])?;
+    let clip = c.CreateGeometricClipWithGeometry(&geom)?;
+    clip.cast()
 }
 
 /// Covers everything behind: blurred and tinted, or in one colour when transparency is off.
@@ -100,9 +108,12 @@ fn fill(g: &Gfx, t: &Theme, on: &ContainerVisual, mix: &Mix) -> Result<()> {
     };
     if !t.glass { return layer(&g.solid(t.solid)?.cast()?) }
     if let Ok(b) = g.backdrop(&mix.matrix()) { return layer(&b) }
-    // Without the effect, a plain colour over the backdrop comes closest.
-    layer(&g.comp.CreateHostBackdropBrush()?.cast()?)?;
-    layer(&g.solid(mix.tint())?.cast()?)
+    // Without the effect, a plain colour over the backdrop comes closest (or solid if host backdrop is unavailable).
+    if let Ok(host) = g.comp.CreateHostBackdropBrush() {
+        layer(&host.cast()?)?;
+        return layer(&g.solid(mix.tint())?.cast()?);
+    }
+    layer(&g.solid(t.solid)?.cast()?)
 }
 
 /// Premultiplied BGRA pixels of the shadow and the border, empty where the panel is.
