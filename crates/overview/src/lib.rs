@@ -49,8 +49,14 @@ struct Tile {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Spot { tile: usize, close: bool }
 
+/// Requests sent from Overview back to the shell.
+pub enum Request {
+    /// Hand off typed text to Launcher when no open window matches (or on Ctrl+Enter).
+    Search(String, Handle),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer { Stay, /** Leave without choosing. */ Back, Choose(Handle), Close(Handle) }
+enum Answer { Stay, /** Leave without choosing. */ Back, Choose(Handle), Close(Handle), Search }
 
 struct Open {
     /// The first one takes the keyboard.
@@ -88,13 +94,15 @@ pub struct Overview {
     closing: Vec<Screen>,
     /// Told to close, but it may first ask about unsaved work.
     asked: Option<Handle>,
+    out: Vec<Request>,
 }
 
 impl Overview {
     pub fn new(g: Rc<Gfx>, worker: Worker, control: WinId, theme: Theme, monitors: &[Monitor]) -> Self {
         worker.send(Job::ListWindows);
-        Self { g, worker, control, theme, monitors: monitors.to_vec(), windows: vec![], recent: vec![], icons: HashMap::new(), open: None, closing: vec![], asked: None }
+        Self { g, worker, control, theme, monitors: monitors.to_vec(), windows: vec![], recent: vec![], icons: HashMap::new(), open: None, closing: vec![], asked: None, out: vec![] }
     }
+    pub fn requests(&mut self) -> Vec<Request> { std::mem::take(&mut self.out) }
 
     /// Call when a setting, the look or the monitors changed. If that concerns the open overview, it closes.
     pub fn update(&mut self, theme: Theme, monitors: &[Monitor]) {
@@ -221,6 +229,15 @@ impl Overview {
             let all = self.ranked(back);
             let Some(o) = &mut self.open else { return Ok(()) };
             o.find(&self.g, &self.theme, typed, &all, &self.icons)?;
+            let handoff = {
+                let o = self.open.as_ref().unwrap();
+                (o.tiles.is_empty() && !o.typed.trim().is_empty()).then(|| (o.typed.clone(), o.back))
+            };
+            if let Some((query, back)) = handoff {
+                self.leave(false)?;
+                self.out.push(Request::Search(query, back));
+                return Ok(());
+            }
             let o = self.open.as_ref().unwrap();
             self.ask_for_icons(o);
             return Ok(());
@@ -235,6 +252,14 @@ impl Overview {
                 apps::close(w);
                 self.asked = Some(w);
                 timer(self.control, TIMER_ASK, 600);
+                Ok(())
+            }
+            Answer::Search => {
+                let handoff = self.open.as_ref().map(|o| (o.typed.clone(), o.back));
+                self.leave(false)?;
+                if let Some((query, back)) = handoff {
+                    self.out.push(Request::Search(query, back));
+                }
                 Ok(())
             }
         }
@@ -403,6 +428,7 @@ impl Open {
             }
             Event::Key { win, key, with } if win == self.screens[0].id() => match key {
                 Key::Escape => return Ok(Answer::Back),
+                Key::Enter if with.ctrl && !self.typed.trim().is_empty() => return Ok(Answer::Search),
                 Key::Enter => if let Some(l) = self.lit { return Ok(self.press(Some(l))) },
                 Key::Delete => if let Some(l) = self.lit { return Ok(self.press(Some(Spot { close: true, ..l }))) },
                 Key::Tab => self.step(if with.shift { -1 } else { 1 })?,

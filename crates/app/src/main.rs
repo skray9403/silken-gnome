@@ -684,9 +684,21 @@ fn run(dir: &Path, note: &dyn Fn(&str)) -> Result<()> {
             s.check("control center", done)
         }
         let fewer = match (&e, &only) { (Event::WindowList(w), Some(t)) => Some(Event::WindowList(w.iter().filter(|w| w.title.starts_with(t)).cloned().collect())), _ => None };
+        let mut overview_search = None;
         if let Some(o) = &mut s.overview {
             let done = o.handle(fewer.as_ref().unwrap_or(&e));
+            for r in o.requests() {
+                match r {
+                    overview::Request::Search(text, back) => overview_search = Some((text, back)),
+                }
+            }
             s.check("overview", done)
+        }
+        if let Some((text, back)) = overview_search {
+            if let Some(l) = &mut s.launcher {
+                let done = l.open_with(&text, back);
+                s.check("launcher", done);
+            }
         }
         if matches!(e, Event::Hotkey(overview::HOTKEY)) { all = Some(true) }
         if let Event::Hotkey(id @ (overview::NEXT | overview::PREVIOUS)) = e {
