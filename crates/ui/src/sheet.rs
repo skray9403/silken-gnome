@@ -21,10 +21,11 @@ pub struct Sheet {
     area: Cell<Option<Area>>,
     /// It has been animated, and may still be moving.
     moved: Cell<bool>,
-    radius: f32,
+    _radius: f32,
 }
 
 /// Where a panel starts to grow: near `from`, the point it was opened at, and smaller, but never too small for its round corners and shadow.
+#[cfg(test)]
 fn seed(from: (f32, f32), [x, y, w, h]: Area, radius: f32) -> Area {
     let least = 3. * radius;
     let (sw, sh) = ((w * 0.94).max(least).min(w), (h * 0.88).max(least).min(h));
@@ -49,7 +50,7 @@ impl Sheet {
         follow(c, &on, "Offset", "Vector3(p.tox - Round(p.x), p.toy - Round(p.y), 0)", &[("p", &props)], &[])?;
         cut.Children()?.InsertAtTop(&on)?;
         glass.root.Children()?.InsertAtTop(&cut)?;
-        Ok(Self { glass, on, p, area: Cell::new(None), moved: Cell::new(false), radius })
+        Ok(Self { glass, on, p, area: Cell::new(None), moved: Cell::new(false), _radius: radius })
     }
 
     /// Puts the panel somewhere at once.
@@ -68,21 +69,22 @@ impl Sheet {
         Ok(())
     }
 
-    /// Call once the panel has its place. Shows it growing out of `from`, with what is on it appearing on the way.
+    /// Call once the panel has its place. Clean GNOME/macOS micro-slide + opacity fade (no sweeping box-resize).
     pub fn grow(&self, g: &Gfx, t: &Theme, from: (f32, f32)) -> Result<()> {
         let (Some(a), true) = (self.area.get(), t.animate) else { return Ok(()) };
-        self.go(g, seed(from, a, self.radius), t.springs.panel, false)?;
+        let dy = if from.1 > a[1] + a[3] * 0.5 { 8. } else { -8. };
+        self.go(g, [a[0], a[1] + dy, a[2], a[3]], t.springs.panel, false)?;
         self.go(g, a, t.springs.panel, true)?;
         self.glass.root.SetOpacity(0.)?;
-        fade(&g.comp, &self.glass.root.cast()?, 1., t.time.quick)?;
+        fade(&g.comp, &self.glass.root.cast()?, 1., t.time.open)?;
         self.on.SetOpacity(1.)?;
         Ok(())
     }
-    /// The way back, which takes [`crate::look::Time::close`] and never overshoots.
+    /// Clean GNOME/macOS micro-slide + opacity fade out.
     pub fn shrink(&self, g: &Gfx, t: &Theme, from: (f32, f32)) -> Result<()> {
         let (Some(a), true) = (self.area.get(), t.animate) else { return Ok(()) };
-        self.go(g, seed(from, a, self.radius), t.springs.leave, true)?;
-        fade(&g.comp, &self.on.cast()?, 0., t.time.close / 2)?;
+        let dy = if from.1 > a[1] + a[3] * 0.5 { 6. } else { -6. };
+        self.go(g, [a[0], a[1] + dy, a[2], a[3]], t.springs.leave, true)?;
         fade(&g.comp, &self.glass.root.cast()?, 0., t.time.close)
     }
 }

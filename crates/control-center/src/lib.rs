@@ -708,7 +708,7 @@ impl Panel {
             (self.wide, self.left) = (wide, x);
             let (x, y) = (x, r.top + (self.place.top * s).round() as i32);
             self.surface.place(Rect::new(x - left as i32, y - top as i32, x + w as i32 + right as i32, y + h as i32 + bottom as i32));
-            self.sheet.place(g, [left, top, w, h])?;
+            self.sheet.travel(g, [left, top, w, h], t.springs.panel, t.animate)?;
             let all = self.sheet.on.Children()?;
             for p in self.pictures.drain(..) { all.Remove(&p)? }
             if self.glow.Parent().is_ok() { all.Remove(&self.glow)? }

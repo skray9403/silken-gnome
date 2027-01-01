@@ -125,8 +125,8 @@ pub const TIDE: Look = Look {
     size: Size { small: 11., body: 12., list: 13., input: 17., title: 18. },
     time: Time { quick: 70, close: 90, open: 120, travel: 150 },
     springs: Springs {
-        place: Spring { period: 48, damping: 0.72 }, follow: Spring { period: 45, damping: 0.85 }, mark: Spring { period: 40, damping: 0.6 },
-        release: Spring { period: 36, damping: 0.45 }, panel: Spring { period: 46, damping: 0.74 }, leave: Spring { period: 40, damping: 1. }, notch: Spring { period: 62, damping: 0.72 },
+        place: Spring { period: 34, damping: 1.0 }, follow: Spring { period: 30, damping: 1.0 }, mark: Spring { period: 32, damping: 1.0 },
+        release: Spring { period: 30, damping: 1.0 }, panel: Spring { period: 28, damping: 1.0 }, leave: Spring { period: 26, damping: 1.0 }, notch: Spring { period: 36, damping: 1.0 },
     },
     wall: Picture::Files {
         whole: [include_bytes!("wall/tide-light.jpg"), include_bytes!("wall/tide-dark.jpg")],
