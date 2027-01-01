@@ -5,6 +5,7 @@ use platform::comp::*;
 use platform::files::Thumb;
 use platform::gfx::{Align, Canvas, Font, Gfx, Scene};
 use platform::shell::Monitor;
+use platform::system::Desktop;
 use platform::window::{Keys, Kind, Surface};
 use platform::{Interface, Rect, Result, WinId};
 use shell_core::apps::{Handle, Window};
@@ -19,7 +20,7 @@ use ui::motion::{fade, resize, slide, v2, v3};
 
 /// Free space around the cards. The field for typing is above them, and what the keys do is below.
 const SIDE: f32 = 48.;
-const TOP: f32 = 76.;
+const TOP: f32 = 112.;
 const BOTTOM: f32 = 44.;
 const GAP: f32 = 20.;
 const CAPTION: f32 = 46.;
@@ -33,6 +34,7 @@ const LARGE_ICON: f32 = 64.;
 const BUTTON: f32 = 28.;
 /// Where a minimised window's picture would be, as a share of the monitor.
 const BLANK: (f32, f32) = (0.36, 0.36);
+const WS_BAR: (f32, f32) = (244., 34.);
 const FIND: (f32, f32) = (320., 36.);
 const HINT: (f32, f32) = (620., 28.);
 /// The list in the accessibility tree. Windows use the ids below it.
@@ -62,6 +64,8 @@ pub struct Screen {
     cross: [CompositionSurfaceBrush; 2],
     hint: SpriteVisual,
     card: CompositionNineGridBrush,
+    ws_bar: SpriteVisual,
+    ws_rect: Area,
     find: SpriteVisual,
     /// Each window's icons and their sizes: beside its title, and in place of a picture that Windows doesn't have.
     icons: Vec<Vec<(u32, SpriteVisual)>>,
@@ -130,14 +134,36 @@ impl Screen {
         hint.SetOffset(v3(((wide - w) / 2.).round(), (monitor.rect.height() as f32 - h - 8. * s).round()))?;
         hint.SetIsVisible(false)?;
         all.InsertAtTop(&hint)?;
+        let (ww, wh) = ((WS_BAR.0 * s).round(), (WS_BAR.1 * s).round());
+        let (wx, wy) = (((wide - ww) / 2.).round(), (14. * s).round());
+        let ws_rect = [wx, wy, ww, wh];
+        let ws_bar = g.comp.CreateSpriteVisual()?;
+        ws_bar.SetSize(v2(ww, wh))?;
+        ws_bar.SetOffset(v3(wx, wy))?;
+        if main && !held {
+            ws_bar.SetBrush(&g.draw(ww, wh, |c| {
+                let r = wh / 2.;
+                c.fill([0., 0., ww, wh], r, t.card)?;
+                paint::outline(c, [0., 0., ww, wh], r, s.round().max(1.), t.line)?;
+                let btn = (38. * s).round();
+                c.text("\u{E76B}", Font::Icon, 11. * s, [4. * s, 0., btn, wh], Align::Center, t.text)?;
+                c.text("Workspaces", Font::Bold, t.size.small * s, [btn + 4. * s, 0., ww - 3. * btn - 8. * s, wh], Align::Center, t.text2)?;
+                c.text("\u{E76C}", Font::Icon, 11. * s, [ww - 2. * btn - 4. * s, 0., btn, wh], Align::Center, t.text)?;
+                c.fill([ww - btn - 4. * s, 7. * s, s.round().max(1.), wh - 14. * s], 0., t.line)?;
+                c.text("\u{E710}", Font::Icon, 12. * s, [ww - btn - 2. * s, 0., btn, wh], Align::Center, t.accent)
+            })?)?;
+        } else {
+            ws_bar.SetIsVisible(false)?;
+        }
+        all.InsertAtTop(&ws_bar)?;
         let (w, h) = ((FIND.0 * s).round(), (FIND.1 * s).round());
         let find = g.comp.CreateSpriteVisual()?;
         find.SetSize(v2(w, h))?;
-        find.SetOffset(v3(((wide - w) / 2.).round(), (20. * s).round()))?;
+        find.SetOffset(v3(((wide - w) / 2.).round(), (58. * s).round()))?;
         all.InsertAtTop(&find)?;
         if main && !held { surface.keys(Keys::Typing) }
         surface.place(monitor.rect);
-        let me = Self { thumbs: vec![], access, scene, surface, monitor, main, held, waiting: held, animate: t.animate.then_some(t.time.open), comp: g.comp.clone(), ring, content, button, cross, hint, card, find, icons: vec![], lit: Cell::new(None), tiles: vec![], pointer: Pointer::default() };
+        let me = Self { thumbs: vec![], access, scene, surface, monitor, main, held, waiting: held, animate: t.animate.then_some(t.time.open), comp: g.comp.clone(), ring, content, button, cross, hint, card, ws_bar, ws_rect, find, icons: vec![], lit: Cell::new(None), tiles: vec![], pointer: Pointer::default() };
         me.typed(g, t, "")?;
         Ok(me)
     }
@@ -235,6 +261,21 @@ impl Screen {
     pub fn place(&self, at: usize) -> Area { self.on_screen(self.tiles[at].whole) }
     pub fn button_place(&self, at: usize) -> Area { self.on_screen(self.button_at(at)) }
 
+    /// Virtual desktop button hit-test on the top workspace switcher strip.
+    pub fn desktop_at(&self, x: i32, y: i32) -> Option<Desktop> {
+        if !self.main || self.held { return None }
+        let (x, y) = (x as f32, y as f32);
+        if !inside(self.ws_rect, x, y) { return None }
+        let s = self.monitor.scale;
+        let btn = (38. * s).round();
+        let rx = x - self.ws_rect[0];
+        let ww = self.ws_rect[2];
+        if rx < btn + 6. * s { Some(Desktop::Previous) }
+        else if rx >= ww - btn - 4. * s { Some(Desktop::New) }
+        else if rx >= ww - 2. * btn - 6. * s { Some(Desktop::Next) }
+        else { None }
+    }
+
     /// The window at a point, and whether that is on its close button.
     pub fn at(&self, x: i32, y: i32) -> Option<(usize, bool)> {
         let (x, y, r) = (x as f32, y as f32, RING * self.monitor.scale);
@@ -279,7 +320,7 @@ impl Screen {
         if t.animate { fade(&self.comp, &self.root()?, 1., t.time.open / 2) } else { self.scene.root.SetOpacity(1.) }
     }
     /// Removes the live pictures, which can't fade.
-    pub fn empty(&mut self) { self.thumbs.clear() }
+    pub fn empty(&mut self) { let _ = &self.ws_bar; self.thumbs.clear() }
 
     /// Describes the windows, or only those on monitor `only`.
     pub fn tell(&mut self, all: &[Said], only: Option<usize>, focus: u64, typed: &str) {

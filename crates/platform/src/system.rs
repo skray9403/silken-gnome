@@ -151,3 +151,39 @@ pub fn age() -> u64 {
         n(GetSystemTimePreciseAsFileTime()).saturating_sub(n(born)) / 10_000
     }
 }
+
+/// Virtual desktop actions triggered from the GNOME-style Overview workspace strip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Desktop { Previous, Next, New }
+
+/// Switches to the previous/next Windows virtual desktop or creates a new one via Win+Ctrl shortcuts.
+pub fn desktop(action: Desktop) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
+        VK_CONTROL, VK_D, VK_LEFT, VK_LWIN, VK_RIGHT,
+    };
+    let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() },
+                ..Default::default()
+            },
+        },
+    };
+    let vk = match action {
+        Desktop::Previous => VK_LEFT,
+        Desktop::Next => VK_RIGHT,
+        Desktop::New => VK_D,
+    };
+    let inputs = [
+        key(VK_LWIN, false),
+        key(VK_CONTROL, false),
+        key(vk, false),
+        key(vk, true),
+        key(VK_CONTROL, true),
+        key(VK_LWIN, true),
+    ];
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32); }
+}

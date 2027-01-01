@@ -11,6 +11,7 @@ mod screen;
 
 use platform::gfx::Gfx;
 use platform::shell::Monitor;
+use platform::system::Desktop;
 use platform::window::{alt_down, cancel_timer, timer};
 use platform::worker::{Job, Worker};
 use platform::{Event, Key, Result, Value, WinId, apps};
@@ -56,7 +57,7 @@ pub enum Request {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer { Stay, /** Leave without choosing. */ Back, Choose(Handle), Close(Handle), Search }
+enum Answer { Stay, /** Leave without choosing. */ Back, Choose(Handle), Close(Handle), Search, Desktop(Desktop) }
 
 struct Open {
     /// The first one takes the keyboard.
@@ -75,6 +76,7 @@ struct Open {
     lit: Option<Spot>,
     keyboard: bool,
     pressed: Option<Option<Spot>>,
+    ws_pressed: Option<Desktop>,
     /// The app that gets the keyboard back.
     back: Handle,
 }
@@ -262,6 +264,11 @@ impl Overview {
                 }
                 Ok(())
             }
+            Answer::Desktop(action) => {
+                self.leave(false)?;
+                platform::system::desktop(action);
+                Ok(())
+            }
         }
     }
 }
@@ -272,7 +279,7 @@ impl Open {
         let mut m = monitors.to_vec();
         m.sort_by_key(|m| !m.rect.contains(here.0, here.1));
         let screens = m.iter().enumerate().map(|(i, m)| Screen::new(g, t, *m, i == 0, held)).collect::<Result<Vec<_>>>()?;
-        Ok(Self { screens, tiles: vec![], order: vec![], homes: HashMap::new(), typed: String::new(), held, waiting: held, filled: false, lit: None, keyboard: false, pressed: None, back })
+        Ok(Self { screens, tiles: vec![], order: vec![], homes: HashMap::new(), typed: String::new(), held, waiting: held, filled: false, lit: None, keyboard: false, pressed: None, ws_pressed: None, back })
     }
 
     /// Shows these windows, reusing pictures that are already there. Returns whether anything changed.
@@ -412,11 +419,23 @@ impl Open {
             }
             Event::Leave { win } if self.screens.iter().any(|s| s.id() == win) && !self.keyboard && !self.held => { self.pressed = None; self.light(None, false)? }
             Event::Down { win, x, y } if self.screens.iter().any(|s| s.id() == win) => {
+                if win == self.screens[0].id() && let Some(d) = self.screens[0].desktop_at(x, y) {
+                    self.ws_pressed = Some(d);
+                    self.pressed = None;
+                    return Ok(Answer::Stay);
+                }
+                self.ws_pressed = None;
                 let at = self.at(win, x, y);
                 self.light(at, false)?;
                 self.pressed = Some(at);
             }
             Event::Up { win, x, y } if self.screens.iter().any(|s| s.id() == win) => {
+                if let Some(was) = self.ws_pressed.take() {
+                    if win == self.screens[0].id() && self.screens[0].desktop_at(x, y) == Some(was) {
+                        return Ok(Answer::Desktop(was));
+                    }
+                    return Ok(Answer::Stay);
+                }
                 let at = self.at(win, x, y);
                 if self.pressed.take() == Some(at) { return Ok(self.press(at)) }
             }
@@ -432,6 +451,8 @@ impl Open {
                 Key::Enter => if let Some(l) = self.lit { return Ok(self.press(Some(l))) },
                 Key::Delete => if let Some(l) = self.lit { return Ok(self.press(Some(Spot { close: true, ..l }))) },
                 Key::Tab => self.step(if with.shift { -1 } else { 1 })?,
+                Key::Left if with.ctrl => return Ok(Answer::Desktop(Desktop::Previous)),
+                Key::Right if with.ctrl => return Ok(Answer::Desktop(Desktop::Next)),
                 Key::Left => self.arrow(Way::Left)?,
                 Key::Right => self.arrow(Way::Right)?,
                 Key::Up => self.arrow(Way::Up)?,
