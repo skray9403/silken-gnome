@@ -1,7 +1,7 @@
 //! The themes to choose from. Tests check that everything can be read in each of them, over any wallpaper.
 //! Palettes known from editors keep their own names and are credited in tools/licences/themes.txt.
 //! Some of their colours are a little lighter or darker here, because text on glass needs more contrast than in an editor.
-use crate::look::{Look, Mix, Radius, Shade, TIDE};
+use crate::look::{Look, Mix, Radius, Shade, Spring, Springs, TIDE, Time};
 use platform::gfx::Rgba;
 use platform::theme::Rgb;
 use platform::wallpaper::Ask;
@@ -51,14 +51,26 @@ const fn look(id: &'static str, name: &'static str, [light, dark]: [Shade; 2], r
 
 pub static LOOKS: [Look; 17] = [
     TIDE,
-    // GNOME 48+ Libadwaita palette (Adwaita Light / Dark).
-    look("adwaita", "Adwaita", [
-        light(0.28, 0.160, [0xFAFAFA, 0xFFFFFF, 0x1E1E1E, 0x4A4A4F, 0x1C71D8, 0xC64600, 0xFFFFFF, 0xEBEBEB]),
-        dark(0.28, 0.187, [0x1E1E1E, 0x2E2E2E, 0xFFFFFF, 0xC0BFBC, 0x62A0EA, 0xFF7800, 0x3D3846, 0x241F31]),
-    ], MID, DOT, Kind::Hills, [
-        &[0xDDE8F8, 0xC4DCF7, 0xFFFFFF, 0x99C1F1, 0x62A0EA, 0x3584E4, 0x1C71D8, 0x1A5FB4],
-        &[0x161618, 0x1E2633, 0x3584E4, 0x24344D, 0x1E2A3D, 0x192230, 0x151B24, 0x111317],
-    ]),
+    // GNOME 48+ Libadwaita palette & critically-damped motion (zero bounce).
+    Look {
+        time: Time { quick: 100, close: 150, open: 220, travel: 220 },
+        springs: Springs {
+            place: Spring { period: 50, damping: 1.0 },
+            follow: Spring { period: 42, damping: 1.0 },
+            mark: Spring { period: 44, damping: 0.98 },
+            release: Spring { period: 44, damping: 0.98 },
+            panel: Spring { period: 52, damping: 1.0 },
+            leave: Spring { period: 44, damping: 1.0 },
+            notch: Spring { period: 54, damping: 0.98 },
+        },
+        ..look("adwaita", "Adwaita", [
+            light(0.28, 0.160, [0xFAFAFA, 0xFFFFFF, 0x1E1E1E, 0x4A4A4F, 0x1C71D8, 0xC64600, 0xFFFFFF, 0xEBEBEB]),
+            dark(0.28, 0.187, [0x1E1E1E, 0x2E2E2E, 0xFFFFFF, 0xC0BFBC, 0x62A0EA, 0xFF7800, 0x3D3846, 0x241F31]),
+        ], MID, DOT, Kind::Hills, [
+            &[0xDDE8F8, 0xC4DCF7, 0xFFFFFF, 0x99C1F1, 0x62A0EA, 0x3584E4, 0x1C71D8, 0x1A5FB4],
+            &[0x161618, 0x1E2633, 0x3584E4, 0x24344D, 0x1E2A3D, 0x192230, 0x151B24, 0x111317],
+        ])
+    },
     // The colours of Catppuccin Latte / Mocha, MIT.
     look("catppuccin", "Catppuccin", [
         light(0.28, 0.160, [0xEFF1F5, 0xFFFFFF, 0x464961, 0x62657C, 0x8839EF, 0xB74808, 0xFFFFFF, 0xE6E9EF]),

@@ -40,7 +40,7 @@ pub fn jump(c: &Compositor, p: &CompositionPropertySet, name: &str, to: f32) -> 
 pub enum Ease { Rise, Fall, Soft }
 impl Ease {
     /// The two points of its curve.
-    pub fn curve(self) -> [(f32, f32); 2] { match self { Self::Rise => [(0.2, 0.65), (0.45, 1.)], Self::Fall => [(0.55, 0.), (0.85, 0.4)], Self::Soft => [(0.4, 0.), (0.6, 1.)] } }
+    pub fn curve(self) -> [(f32, f32); 2] { match self { Self::Rise => [(0.2, 0.), (0., 1.)], Self::Fall => [(0.4, 0.), (1., 1.)], Self::Soft => [(0.4, 0.), (0.2, 1.)] } }
     pub fn of(self, c: &Compositor) -> Result<CubicBezierEasingFunction> { let [a, b] = self.curve(); c.CreateCubicBezierEasingFunction(v2(a.0, a.1), v2(b.0, b.1)) }
 }
 /// Moves a number through some keys, each when, as a part of the time, what, and how. It starts from where it is, unless
