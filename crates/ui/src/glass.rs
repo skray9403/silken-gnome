@@ -13,7 +13,7 @@ pub const LOW: f32 = 6.;
 
 /// How far down, how far out, how much smaller than the panel, and how strong.
 type Cast = [f32; 4];
-const HIGH_CASTS: [Cast; 2] = [[1., 3., 0., 0.35], [10., 21., 3., 1.]];
+const HIGH_CASTS: [Cast; 2] = [[0.5, 1.5, 0., 0.18], [4., 10., 1., 0.42]];
 const LOW_CASTS: [Cast; 2] = [[0.5, 1.5, 0., 0.35], [2., 4., 0.5, 0.6]];
 
 /// A rounded panel: the desktop shining through, a thin border and a soft shadow that falls downwards.

@@ -27,7 +27,7 @@ impl Content {
     pub const PAD: f32 = 7.;
     pub const BETWEEN: f32 = 6.;
     fn new(part: Part, icon: &'static str, text: &str, label: String) -> Self { Self { part, cover: None, faces: vec![], icon, text: text.into(), aside: String::new(), label } }
-    pub fn fonts(&self) -> (Font, Font) { (if matches!(self.part, Part::Name | Part::Playing | Part::Notes) { Font::Bold } else { Font::Text }, if self.part == Part::Clock { Font::Bold } else { Font::Text }) }
+    pub fn fonts(&self) -> (Font, Font) { (Font::Text, Font::Text) }
     /// Widths of both texts, in pixels. A long title leaves some room for the artist.
     pub fn texts(&self, g: &Gfx, px: f32, s: f32) -> (f32, f32) {
         let (a, b) = self.fonts();

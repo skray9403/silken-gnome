@@ -108,7 +108,7 @@ pub const TIDE: Look = Look {
         solid: [241, 244, 245], card: white(1.),
         text: [18, 23, 27], text2: [74, 84, 93],
         fill: ink(0.065), press: ink(0.13), line: ink(0.11),
-        edge: white(0.45), shine: white(0.95), shadow: [0.07, 0.13, 0.19, 0.30],
+        edge: white(0.40), shine: white(0.85), shadow: [0.07, 0.13, 0.19, 0.18],
         pick: 0.16, tile: [[255, 255, 255], [238, 241, 244]],
     },
     dark: Shade {
@@ -118,7 +118,7 @@ pub const TIDE: Look = Look {
         solid: [16, 20, 25], card: [0.110, 0.133, 0.157, 1.],
         text: [245, 247, 248], text2: [181, 191, 200],
         fill: white(0.085), press: white(0.17), line: white(0.10),
-        edge: white(0.10), shine: white(0.24), shadow: [0., 0., 0., 0.50],
+        edge: white(0.08), shine: white(0.18), shadow: [0., 0., 0., 0.30],
         pick: 0.24, tile: [[58, 63, 71], [40, 44, 51]],
     },
     radius: Radius { small: 9., medium: 13., card: 18., large: 22., panel: 26. },

@@ -32,15 +32,15 @@ const TIMER_GO: usize = 22;
 /// It has slid out of sight.
 const TIMER_GONE: usize = 23;
 pub const HOTKEY: i32 = 2;
-const HEIGHT: f32 = 28.;
+const HEIGHT: f32 = 26.;
 /// Room between the end of a group and what is on it.
 const EDGE: f32 = 3.;
 /// Horizontal inset at the left/right edges of the full-width GNOME panel.
 const MARGIN: f32 = 6.;
-const ICON: f32 = 14.;
-const COVER: f32 = 20.;
+const ICON: f32 = 13.;
+const COVER: f32 = 18.;
 /// Icons of apps with notifications, and how far apart they are.
-const FACE: f32 = 16.;
+const FACE: f32 = 14.;
 const OVER: f32 = 13.;
 
 /// How much of a hidden bar still feels the pointer, in physical pixels at any scaling.
@@ -359,7 +359,7 @@ impl Bar {
     }
 
     fn press(&mut self, strip: usize, button: usize, keyboard: bool) -> Result<()> {
-        let card = match self.strips[strip].buttons[button].part { Part::Network | Part::Volume | Part::Battery => Some(Card::ControlCenter), Part::Playing => Some(Card::Music), Part::Clock => Some(Card::Today), Part::Notes => Some(Card::Notes), _ => None };
+        let card = match self.strips[strip].buttons[button].part { Part::Network | Part::Volume | Part::Battery => Some(Card::ControlCenter), Part::Playing => Some(Card::Music), Part::Clock => Some(Card::Notes), Part::Notes => Some(Card::Notes), _ => None };
         if let Some(card) = card.filter(|_| self.set.control_center.enabled) {
             let (s, b) = (&self.strips[strip], &self.strips[strip].buttons[button]);
             self.out.push(Request::Card { card, monitor: s.monitor, keyboard, back: self.front, from: s.monitor.free.left + ((b.left + b.right) / 2.) as i32 });
@@ -683,14 +683,14 @@ mod tests {
         let does = |b: &mut Bar, all: &[Event]| { for e in all { b.handle(e).unwrap() } b.strips[0].away };
         let (rests, leaves) = (|| Event::Move { win, x: 300, y: 0 }, || Event::Leave { win });
         let gone = [Event::Timer(TIMER_GO), Event::Timer(TIMER_GONE)];
-        assert_eq!((b.strips[0].away, high(&b) > 24), (Away::No, true), "it shows itself after starting");
+        assert_eq!((b.strips[0].away, high(&b) > 20), (Away::No, true), "it shows itself after starting");
         assert!(b.is_out(screen.rect));
         assert_eq!((does(&mut b, &gone), high(&b)), (Away::Yes, FEELER));
         assert!(!b.is_out(screen.rect));
         assert_eq!(does(&mut b, &[rests()]), Away::Yes, "not at once");
         assert_eq!(does(&mut b, &[leaves(), Event::Timer(TIMER_COME)]), Away::Yes, "the pointer only passed by");
         assert_eq!(does(&mut b, &[rests(), Event::Timer(TIMER_COME)]), Away::No);
-        assert!(high(&b) > 24);
+        assert!(high(&b) > 20);
         assert_eq!(does(&mut b, &gone), Away::No, "the pointer is on it");
         assert_eq!(does(&mut b, &[leaves(), Event::Timer(TIMER_GO)]), Away::Leaving);
         assert_eq!(does(&mut b, &[rests(), Event::Timer(TIMER_GONE)]), Away::No, "it turns round on its way out");

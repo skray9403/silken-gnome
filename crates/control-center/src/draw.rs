@@ -46,15 +46,15 @@ fn paint(g: &Gfx, t: &Theme, i: &Item, s: f32, c: &Canvas) -> Result<()> {
             if *on {
                 c.fill(all, r, if i.disabled { faint(t.accent, 0.4) } else { t.accent })?;
             } else {
-                soft(c, t, all, r, t.card, s)?;
-                if !t.contrast && !t.dark {
-                    outline(c, all, r, s.round().max(1.), faint(t.line, 0.6))?;
+                soft(c, t, all, r, t.fill, s)?;
+                if !t.contrast {
+                    outline(c, all, r, s.round().max(1.), faint(t.line, 0.5))?;
                 }
             }
             if *split {
-                let div_x = (w - 30. * s).round();
-                let div_col = if *on { faint(t.on_accent, 0.25) } else { t.line };
-                c.fill([div_x, 10. * s, s.round().max(1.), h - 20. * s], 0., div_col)?;
+                let div_x = (w - 28. * s).round();
+                let div_col = if *on { faint(t.on_accent, 0.25) } else { faint(t.line, 0.6) };
+                c.fill([div_x, 8. * s, s.round().max(1.), h - 16. * s], 0., div_col)?;
             }
             Ok(())
         }
@@ -68,13 +68,13 @@ fn paint(g: &Gfx, t: &Theme, i: &Item, s: f32, c: &Canvas) -> Result<()> {
             } else {
                 (ink, ink2)
             };
-            let ia = [(12. * s).round(), 0., (26. * s).round(), h];
-            icon(c, what, 16., ia, fg)?;
+            let ia = [(10. * s).round(), 0., (22. * s).round(), h];
+            icon(c, what, 14., ia, fg)?;
             if detail.is_empty() {
-                line(c, name, Font::Bold, t.size.body, [42., 0., wide - 48., high], fg)
+                line(c, name, Font::Text, t.size.body, [36., 0., wide - 42., high], fg)
             } else {
-                line(c, name, Font::Bold, t.size.body, [42., high / 2. - 17., wide - 48., 17.], fg)?;
-                line(c, detail, Font::Text, t.size.small, [42., high / 2. + 1., wide - 48., 16.], fg2)
+                line(c, name, Font::Text, t.size.body, [36., high / 2. - 15., wide - 42., 15.], fg)?;
+                line(c, detail, Font::Text, t.size.small, [36., high / 2. + 0.5, wide - 42., 14.], fg2)
             }
         }
         Look::Icon(what) => {
@@ -87,7 +87,7 @@ fn paint(g: &Gfx, t: &Theme, i: &Item, s: f32, c: &Canvas) -> Result<()> {
         Look::Player(look) => player::paint(g, t, look, i.disabled, (w, h), s, c),
         Look::Slider(v, kind) => {
             let end = if *kind == Kind::Number { NUMBER } else { 0. };
-            let (thick, d, col) = if *kind == Kind::Small { (5., 12., t.accent) } else { (8., 18., t.accent) };
+            let (thick, d, col) = if *kind == Kind::Small { (3.5, 10., t.accent) } else { (5., 14., t.accent) };
             slider(c, t, [HANDLE * s, 0., w - (2. * HANDLE + end) * s, h], *v as f32 / 100., (thick, d), col, s)?;
             if end > 0. { c.text(&v.to_string(), Font::Bold, t.size.body * s, [w - end * s, 0., end * s, h], Align::Right, ink)? }
             Ok(())
